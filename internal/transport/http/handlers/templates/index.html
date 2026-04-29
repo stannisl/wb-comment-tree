@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>CommentTree</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg:       #0f1117;
+            --surface:  #1a1d27;
+            --surface2: #222636;
+            --border:   #2e3247;
+            --accent:   #6c63ff;
+            --accent-h: #5a52e0;
+            --danger:   #ff4d6d;
+            --danger-h: #e03055;
+            --text:     #e4e6f0;
+            --muted:    #7b7f9e;
+            --green:    #43d17a;
+            --radius:   10px;
+            --shadow:   0 4px 24px rgba(0,0,0,.45);
+            --tr:       .18s ease;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: 80px;
+        }
+
+        /* ── Header ── */
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: var(--shadow);
+        }
+
+        .logo {
+            font-size: 1.35rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), var(--green));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            white-space: nowrap;
+        }
+
+        .search-wrap {
+            display: flex;
+            gap: 8px;
+            flex: 1;
+            max-width: 520px;
+            margin-left: auto;
+        }
+
+        .search-wrap input {
+            flex: 1;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: var(--radius);
+            padding: 9px 14px;
+            font-size: .9rem;
+            outline: none;
+            transition: border var(--tr);
+            font-family: monospace;
+        }
+        .search-wrap input:focus { border-color: var(--accent); }
+        .search-wrap input::placeholder { font-family: 'Segoe UI', sans-serif; }
+
+        /* ── Buttons ── */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border: none;
+            border-radius: var(--radius);
+            padding: 9px 16px;
+            font-size: .88rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background var(--tr), transform var(--tr);
+            white-space: nowrap;
+        }
+        .btn:active { transform: scale(.97); }
+        .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+        .btn-primary { background: var(--accent); color: #fff; }
+        .btn-primary:hover:not(:disabled) { background: var(--accent-h); }
+
+        .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+        .btn-danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+
+        .btn-ghost { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+        .btn-ghost:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+
+        .btn-sm { padding: 5px 11px; font-size: .8rem; border-radius: 7px; }
+
+        /* ── Layout ── */
+        .container {
+            max-width: 860px;
+            margin: 28px auto;
+            padding: 0 16px;
+        }
+
+        /* ── Compose card ── */
+        .compose-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow);
+        }
+
+        .compose-card h2 {
+            font-size: .8rem;
+            font-weight: 600;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .07em;
+            margin-bottom: 14px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .form-row input,
+        .compose-card textarea {
+            width: 100%;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            color: var(--text);
+            padding: 10px 14px;
+            font-size: .93rem;
+            outline: none;
+            transition: border var(--tr);
+            font-family: inherit;
+        }
+        .form-row input:focus,
+        .compose-card textarea:focus { border-color: var(--accent); }
+
+        .compose-card textarea {
+            resize: none;
+            min-height: 88px;
+            margin-bottom: 12px;
+        }
+
+        .form-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        #replyingTo {
+            font-size: .82rem;
+            color: var(--accent);
+            background: rgba(108,99,255,.13);
+            border-radius: 6px;
+            padding: 4px 10px;
+            display: none;
+        }
+        #replyingTo.visible { display: inline-block; }
+
+        /* ── Comments list ── */
+        #comments-list { display: flex; flex-direction: column; gap: 10px; }
+
+        .comment-node { position: relative; }
+
+        .comment-node .children {
+            margin-left: 20px;
+            padding-left: 14px;
+            border-left: 2px solid var(--border);
+            margin-top: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        /* ── Comment card ── */
+        .comment-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px 16px;
+            transition: border var(--tr), box-shadow var(--tr);
+        }
+        .comment-card:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px var(--accent);
+        }
+
+        .comment-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        .avatar {
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: .85rem;
+            flex-shrink: 0;
+            color: #fff;
+        }
+
+        .author { font-weight: 600; font-size: .95rem; }
+
+        .path-badge {
+            font-size: .7rem;
+            color: var(--muted);
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            padding: 2px 7px;
+            font-family: monospace;
+        }
+
+        .timestamp {
+            font-size: .76rem;
+            color: var(--muted);
+            margin-left: auto;
+        }
+
+        .comment-body {
+            font-size: .93rem;
+            line-height: 1.65;
+            color: #cdd0e3;
+            word-break: break-word;
+            white-space: pre-wrap;
+        }
+
+        .comment-footer {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        /* ── Empty / loading ── */
+        .empty-state {
+            text-align: center;
+            padding: 64px 20px;
+            color: var(--muted);
+        }
+        .empty-state .icon { font-size: 2.8rem; margin-bottom: 12px; }
+        .empty-state p { font-size: 1rem; line-height: 1.6; }
+
+        .spinner {
+            width: 36px; height: 36px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+            margin: 64px auto;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Toast ── */
+        #toast-container {
+            position: fixed;
+            bottom: 24px; right: 24px;
+            display: flex; flex-direction: column; gap: 8px;
+            z-index: 9999;
+        }
+
+        .toast {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 11px 16px;
+            font-size: .88rem;
+            color: var(--text);
+            box-shadow: var(--shadow);
+            animation: slideIn .22s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 220px;
+            max-width: 340px;
+        }
+        .toast.success { border-color: var(--green); }
+        .toast.error   { border-color: var(--danger); }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(24px); }
+            to   { opacity: 1; transform: translateX(0); }
+        }
+
+        /* ── Modal ── */
+        .modal-backdrop {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,.6);
+            backdrop-filter: blur(4px);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 500;
+            opacity: 0; pointer-events: none;
+            transition: opacity .2s;
+        }
+        .modal-backdrop.open { opacity: 1; pointer-events: all; }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 28px 30px;
+            max-width: 380px;
+            width: 90%;
+            box-shadow: var(--shadow);
+        }
+        .modal h3 { font-size: 1.05rem; margin-bottom: 10px; }
+        .modal p  { color: var(--muted); font-size: .9rem; margin-bottom: 22px; line-height: 1.55; }
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+        /* ── Responsive ── */
+        @media (max-width: 560px) {
+            .form-row { grid-template-columns: 1fr; }
+            header { flex-wrap: wrap; }
+            .search-wrap { max-width: 100%; margin-left: 0; }
+            .timestamp { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+    <div class="logo">💬 CommentTree</div>
+    <div class="search-wrap">
+        <input
+                id="searchInput"
+                type="text"
+                placeholder="Parent UUID для поиска дерева…"
+                spellcheck="false"
+        />
+        <button class="btn btn-primary" onclick="doSearch()">Найти</button>
+        <button class="btn btn-ghost" id="clearSearch" onclick="clearSearch()" style="display:none">✕</button>
+    </div>
+</header>
+
+<!-- MAIN -->
+<main class="container">
+
+    <!-- Форма -->
+    <div class="compose-card">
+        <h2>Новый комментарий</h2>
+        <div class="form-row">
+            <input id="authorInput"  type="text" placeholder="Ваше имя" maxlength="64" />
+            <input id="parentInput"  type="text" placeholder="Parent ID (UUID, необязательно)" spellcheck="false" />
+        </div>
+        <textarea id="commentInput" placeholder="Текст комментария… (Ctrl+Enter — отправить)" maxlength="2000"></textarea>
+        <div class="form-actions">
+            <button class="btn btn-primary" onclick="submitComment()">✉ Отправить</button>
+            <span id="replyingTo"></span>
+            <button class="btn btn-ghost btn-sm" id="cancelReply" onclick="cancelReply()" style="display:none">
+                ✕ Отменить ответ
+            </button>
+        </div>
+    </div>
+
+    <!-- Список -->
+    <div id="comments-list">
+        <div class="empty-state">
+            <div class="icon">🔍</div>
+            <p>Введите UUID родительского комментария<br>и нажмите «Найти»</p>
+        </div>
+    </div>
+
+</main>
+
+<!-- TOAST -->
+<div id="toast-container"></div>
+
+<!-- MODAL -->
+<div class="modal-backdrop" id="confirmModal">
+    <div class="modal">
+        <h3>Удалить комментарий?</h3>
+        <p>Будут удалены этот комментарий и все вложенные ответы. Действие необратимо.</p>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="closeModal()">Отмена</button>
+            <button class="btn btn-danger" id="confirmDeleteBtn">Удалить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* ═══════════════════════════════════════════
+       State
+    ═══════════════════════════════════════════ */
+    let allComments  = [];
+    let searchQuery  = '';   // parent UUID
+    let replyToId    = null;
+    let pendingDeleteId = null;
+
+    const AVATAR_COLORS = [
+        '#6c63ff','#ff6584','#43d17a','#f5a623',
+        '#5bc0eb','#e040fb','#ff7043','#00bcd4'
+    ];
+
+    /* ═══════════════════════════════════════════
+       Boot
+    ═══════════════════════════════════════════ */
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('searchInput')
+            .addEventListener('keydown', e => e.key === 'Enter' && doSearch());
+
+        document.getElementById('commentInput')
+            .addEventListener('keydown', e => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submitComment();
+            });
+
+        document.getElementById('confirmModal')
+            .addEventListener('click', e => {
+                if (e.target === e.currentTarget) closeModal();
+            });
+    });
+
+    /* ═══════════════════════════════════════════
+       API
+    ═══════════════════════════════════════════ */
+    async function apiFetch(url, opts = {}) {
+        const res = await fetch(url, {
+            headers: { 'Content-Type': 'application/json' },
+            ...opts
+        });
+
+        if (!res.ok) {
+            const text = await res.text().catch(() => '');
+            let msg = text;
+            try { msg = JSON.parse(text)?.error ?? text; } catch {}
+            throw new Error(msg || `HTTP ${res.status}`);
+        }
+
+        if (res.status === 204) return null;
+        return res.json();
+    }
+
+    /* ═══════════════════════════════════════════
+       Load  GET /comments?parent={uuid}
+    ═══════════════════════════════════════════ */
+    async function loadComments() {
+        if (!searchQuery) {
+            renderEmpty('🔍', 'Введите UUID родительского комментария\nи нажмите «Найти»');
+            return;
+        }
+
+        setLoading();
+
+        try {
+            const data = await apiFetch(`/comments?parent=${encodeURIComponent(searchQuery)}`);
+
+            // gin.H{"result": [...]}
+            const raw = data?.result ?? data;
+            allComments = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+
+            renderComments(allComments);
+        } catch (err) {
+            showToast('Ошибка загрузки: ' + err.message, 'error');
+            renderEmpty('❌', 'Не удалось загрузить комментарии.\nПроверьте UUID и попробуйте снова.');
+        }
+    }
+
+    /* ═══════════════════════════════════════════
+       Search
+    ═══════════════════════════════════════════ */
+    function doSearch() {
+        const q = document.getElementById('searchInput').value.trim();
+
+        if (q && !isValidUUID(q)) {
+            showToast('Введите корректный UUID', 'error');
+            return;
+        }
+
+        searchQuery = q;
+        document.getElementById('clearSearch').style.display = q ? '' : 'none';
+        loadComments();
+    }
+
+    function clearSearch() {
+        searchQuery  = '';
+        allComments  = [];
+        document.getElementById('searchInput').value = '';
+        document.getElementById('clearSearch').style.display = 'none';
+        renderEmpty('🔍', 'Введите UUID родительского комментария\nи нажмите «Найти»');
+    }
+
+    /* ═══════════════════════════════════════════
+       Create  POST /comments
+    ═══════════════════════════════════════════ */
+    async function submitComment() {
+        const author   = document.getElementById('authorInput').value.trim();
+        const content  = document.getElementById('commentInput').value.trim();
+        const parentId = replyToId || document.getElementById('parentInput').value.trim() || null;
+
+        if (!author)  { showToast('Укажите имя автора', 'error'); return; }
+        if (!content) { showToast('Напишите текст комментария', 'error'); return; }
+        if (parentId && !isValidUUID(parentId)) {
+            showToast('Parent ID должен быть UUID', 'error');
+            return;
+        }
+
+        const body = {
+            author_name: author,
+            comment:     content,
+            ...(parentId ? { parent_id: parentId } : {})
+        };
+
+        try {
+            await apiFetch('/comments', { method: 'POST', body: JSON.stringify(body) });
+
+            document.getElementById('commentInput').value = '';
+            document.getElementById('parentInput').value  = '';
+            cancelReply();
+            showToast('Комментарий добавлен', 'success');
+
+            if (searchQuery) await loadComments();
+        } catch (err) {
+            showToast('Ошибка: ' + err.message, 'error');
+        }
+    }
+
+    /* ═══════════════════════════════════════════
+       Reply
+    ═══════════════════════════════════════════ */
+    function startReply(id, author) {
+        replyToId = id;
+
+        const badge = document.getElementById('replyingTo');
+        badge.textContent = `↩ Ответ для: ${author || id}`;
+        badge.classList.add('visible');
+
+        document.getElementById('cancelReply').style.display = '';
+        document.getElementById('parentInput').value = id;
+        document.getElementById('commentInput').focus();
+        document.querySelector('.compose-card').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function cancelReply() {
+        replyToId = null;
+        document.getElementById('replyingTo').classList.remove('visible');
+        document.getElementById('cancelReply').style.display = 'none';
+        document.getElementById('parentInput').value = '';
+    }
+
+    /* ═══════════════════════════════════════════
+       Delete  DELETE /comments/:id
+    ═══════════════════════════════════════════ */
+    function askDelete(id) {
+        pendingDeleteId = id;
+        document.getElementById('confirmDeleteBtn').onclick = confirmDelete;
+        document.getElementById('confirmModal').classList.add('open');
+    }
+
+    async function confirmDelete() {
+        closeModal();
+        if (!pendingDeleteId) return;
+
+        try {
+            await apiFetch(`/comments/${pendingDeleteId}`, { method: 'DELETE' });
+            showToast('Комментарий удалён', 'success');
+            if (searchQuery) await loadComments();
+        } catch (err) {
+            showToast('Ошибка удаления: ' + err.message, 'error');
+        } finally {
+            pendingDeleteId = null;
+        }
+    }
+
+    function closeModal() {
+        document.getElementById('confirmModal').classList.remove('open');
+    }
+
+    /* ═══════════════════════════════════════════
+       Render
+    ═══════════════════════════════════════════ */
+    function renderComments(list) {
+        const container = document.getElementById('comments-list');
+
+        if (!list || list.length === 0) {
+            renderEmpty('💬', 'По этому ID комментариев не найдено');
+            return;
+        }
+
+        container.innerHTML = '';
+        list.forEach(c => container.appendChild(buildNode(c)));
+    }
+
+    function buildNode(comment) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'comment-node';
+        wrapper.dataset.id = comment.id;
+
+        const card = document.createElement('div');
+        card.className = 'comment-card';
+        card.innerHTML = commentCardHTML(comment);
+        wrapper.appendChild(card);
+
+        if (comment.children && comment.children.length) {
+            const childWrap = document.createElement('div');
+            childWrap.className = 'children';
+            comment.children.forEach(ch => childWrap.appendChild(buildNode(ch)));
+            wrapper.appendChild(childWrap);
+        }
+
+        return wrapper;
+    }
+
+    function commentCardHTML(c) {
+        const name     = c.author_name || 'Аноним';
+        const initials = name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+        const color    = AVATAR_COLORS[
+        [...name].reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % AVATAR_COLORS.length
+            ];
+
+        const date    = new Date(c.created_at);
+        const dateStr = isNaN(date.getTime()) ? '' : date.toLocaleString('ru-RU', {
+            day: '2-digit', month: 'short', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        });
+
+        const pathBadge = c.path
+            ? `<span class="path-badge" title="path">${esc(c.path)}</span>`
+            : '';
+
+        return `
+    <div class="comment-header">
+      <div class="avatar" style="background:${color}">${initials}</div>
+      <span class="author">${esc(name)}</span>
+      ${pathBadge}
+      <span class="timestamp">${dateStr}</span>
+    </div>
+    <div class="comment-body">${esc(c.content || '')}</div>
+    <div class="comment-footer">
+      <button class="btn btn-ghost btn-sm"
+        onclick="startReply('${c.id}', '${esc(name)}')">↩ Ответить</button>
+      <button class="btn btn-danger btn-sm"
+        onclick="askDelete('${c.id}')">🗑 Удалить</button>
+    </div>`;
+    }
+
+    /* ═══════════════════════════════════════════
+       Helpers
+    ═══════════════════════════════════════════ */
+    function setLoading() {
+        document.getElementById('comments-list').innerHTML =
+            '<div class="spinner"></div>';
+    }
+
+    function renderEmpty(icon, msg) {
+        document.getElementById('comments-list').innerHTML = `
+    <div class="empty-state">
+      <div class="icon">${icon}</div>
+      <p>${esc(msg)}</p>
+    </div>`;
+    }
+
+    function showToast(msg, type = 'success') {
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.innerHTML = `<span>${type === 'success' ? '✅' : '❌'}</span><span>${esc(msg)}</span>`;
+        document.getElementById('toast-container').appendChild(el);
+        setTimeout(() => el.remove(), 3500);
+    }
+
+    function isValidUUID(s) {
+        return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+    }
+
+    function esc(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/\n/g, '&#10;');
+    }
+</script>
+</body>
+</html>
