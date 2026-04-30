@@ -9,7 +9,7 @@ import (
 
 type Repository interface {
 	CreateComment(ctx context.Context, comment *commentdomain.Comment) (*commentdomain.Comment, error)
-	GetSubtreeByID(ctx context.Context, parentID uuid.UUID) ([]*commentdomain.Comment, error)
+	GetSubtreeByID(ctx context.Context, parentID *uuid.UUID) ([]*commentdomain.Comment, error)
 	DeleteComment(ctx context.Context, id uuid.UUID) error
 }
 

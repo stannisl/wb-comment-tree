@@ -75,15 +75,18 @@ func (h *CommentHandler) GetByID(c *ginext.Context) {
 	ctx := c.Request.Context()
 
 	id := c.Query("parent")
-	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("invalid id: \"%s\"", id)})
-		return
-	}
 
-	idUUID, err := uuid.Parse(id)
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
+	var idUUID *uuid.UUID
+	switch id {
+	case "nil", "null", "":
+		idUUID = nil
+	default:
+		pUUID, err := uuid.Parse(id)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		idUUID = &pUUID
 	}
 
 	comments, err := h.usecase.GetComments(ctx, idUUID)

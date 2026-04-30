@@ -35,7 +35,7 @@ func (s *Service) CreateComment(ctx context.Context, input CreateCommentParams) 
 	return created, nil
 }
 
-func (s *Service) GetComments(ctx context.Context, parentID uuid.UUID) ([]*commentdomain.Comment, error) {
+func (s *Service) GetComments(ctx context.Context, parentID *uuid.UUID) ([]*commentdomain.Comment, error) {
 	comments, err := s.repository.GetSubtreeByID(ctx, parentID)
 	if err != nil {
 		return nil, fmt.Errorf("GetSubtreeByID: %w", err)

@@ -484,7 +484,7 @@
     function doSearch() {
         const q = document.getElementById('searchInput').value.trim();
 
-        if (q && !isValidUUID(q)) {
+        if (q && !isValidUUID(q) && (q !== "null") ) {
             showToast('Введите корректный UUID', 'error');
             return;
         }
